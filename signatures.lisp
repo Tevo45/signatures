@@ -2,25 +2,21 @@
 
 (defpackage :signatures
   (:use :c2cl :alexandria :serapeum)
-  (:import-from :tassels/utilities #:lambda-list-variables))
+  (:import-from :tassels/utilities #:lambda-list-variables)
+  (:import-from :trivia #:match))
 
 (in-package :signatures)
 
 
 
 (defmacro defprop (name)
-  `(progn
-     (defun ,name (place &optional default)
-       (get place ',name default))
-
-     (defun (setf ,name) (new-value place &optional default)
-       (declare (ignore default))
-       (setf (get place ',name) new-value))))
-
-
+  `(defplace ,name (function &optional default)
+     (get function ',name default)))
 
 (defprop has-signature-p)
 (defprop signature-lambda-list)
+(defprop signature-ftype)
+(defprop signature-docstring)
 
 (define-condition function-name-mixin ()
   ((function :initarg :function :reader function-name)))
@@ -36,6 +32,12 @@
              (format stream "~a: &aux bindings have no effect within a signature declaration."
                      (function-name self)))))
 
+(define-condition unrecognized-option (error function-name-mixin)
+  ((clause :initarg :clause :reader option-clause))
+  (:report (lambda (self stream)
+             (format stream "~a: unrecognized clause: ~s"
+                     (function-name self) (option-clause self)))))
+
 (defun derive-ftype (lambda-list)
   (multiple-value-bind (required optional rest keyword aok? aux key?) (parse-ordinary-lambda-list lambda-list)
     (declare (ignore aux))
@@ -48,13 +50,19 @@
         aok? nil key?)
       t)))
 
-(defmacro defsignature (name (&rest lambda-list))
+(defun process-option (function clause)
+  (match clause
+    ((list :documentation docstring) (setf (signature-docstring function) docstring))
+    ((list :ftype ftype) (setf (signature-ftype function) ftype))
+    (_ (error 'unrecognized-option :function function :clause clause))))
+
+(defmacro defsignature (name (&rest lambda-list) &body options)
   (setf (has-signature-p name) t
         (signature-lambda-list name) lambda-list)
   (when (member '&aux lambda-list)
     (warn 'ignored-&aux-in-signature :function name))
-  ;; TODO make the FTYPE user-specifiable
-  `(declaim (ftype ,(derive-ftype lambda-list) ,name)))
+  (mapc (partial #'process-option name) options)
+  `(declaim (ftype ,(ensure (signature-ftype name) (derive-ftype lambda-list)) ,name)))
 
 (defun augment-lambda-list (function lambda-list)
   (local
@@ -101,10 +109,17 @@
          (augment-keyword s-keyword i-keyword)
          i-aok? i-aux i-key?)))))
 
+(defun split-docstring (body)
+  (if (stringp (car body))
+      (values (car body) (cdr body))
+      (values nil body)))
+
 (defmacro defimpl (name (&rest lambda-list) &body body)
   (cond ((not (has-signature-p name))
          (warn "Defining an implementation for function ~a without a corresponding sigature." name)
          `(defun ,name ,lambda-list
             ,body))
-        (t `(defun ,name ,(augment-lambda-list name lambda-list)
-              ,@body))))
+        (t (multiple-value-bind (docstring body) (split-docstring body)
+             `(defun ,name ,(augment-lambda-list name lambda-list)
+                ,(or docstring (signature-docstring name))
+                ,@body)))))
