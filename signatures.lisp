@@ -162,7 +162,7 @@
   (cond ((not (has-signature-p name))
          (warn "Defining an implementation for function ~a without a corresponding sigature." name)
          `(defun ,name ,lambda-list
-            ,body))
+            ,@body))
         (t (multiple-value-bind (docstring body) (split-docstring body)
              `(defun ,name ,(augment-lambda-list name lambda-list)
                 ,(or docstring (signature-docstring name))
