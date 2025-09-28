@@ -2,7 +2,7 @@
 
 (defpackage :signatures
   (:export #:defsignature #:defimpl)
-  (:use :c2cl :alexandria :serapeum)
+  (:use :cl :alexandria :serapeum)
   (:import-from :trivia #:match)
   (:import-from :mgl-pax #:defsection #:macro)
   #+sb-package-locks
