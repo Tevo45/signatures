@@ -1,11 +1,49 @@
 ;;;;
 
 (defpackage :signatures
+  (:export #:defsignature #:defimpl)
   (:use :c2cl :alexandria :serapeum)
   (:import-from :tassels/utilities #:lambda-list-variables)
-  (:import-from :trivia #:match))
+  (:import-from :trivia #:match)
+  (:import-from :mgl-pax #:defsection #:macro)
+  #+sb-package-locks
+  (:lock t)
+  #+asdf
+  (:documentation #.(asdf:system-description (asdf:find-system "signatures"))))
 
 (in-package :signatures)
+
+
+
+(defsection @signatures (:title "***Signatures***")
+  ("signatures" asdf:system)
+
+  "Signatures provides forms for specifying the signature of a Lisp function, it's type, docstring, arguments and default values independently from it's implementation, much like an Ada package specification or a C header file. This is useful for \"glue\" libraries that provide a single interface to the user, but load different concrete implementations depending on the environment they're built under."
+
+  "```cl-transcript
+(defsignature greet-user (&key (who \"world\"))
+  (:documentation \"Print a greeting to WHO.\"))
+=> (GREET-USER)
+
+(defimpl greet-user (&key who (greeting \"Hello, \") (enthusiastically t))
+  (format t \"~a~a~:[~;!~]~%\" greeting who enthusiastically))
+=> GREET-USER
+
+(documentation 'greet-user 'function)
+=> \"Print a greeting to WHO.\"
+
+(greet-user)
+.. Hello, world!
+..
+=> NIL
+(greet-user :greeting \"おはよう\" :who \"世界\" :enthusiastically nil)
+.. おはよう世界
+..
+=> NIL
+```"
+
+  (defsignature macro)
+  (defimpl macro))
 
 
 
@@ -46,7 +84,7 @@
         (mapcar (constantly t) required)
         (mapcar (constantly t) optional)
         (not (null rest))
-        (mapcar (lambda (key) (list (caaar key) t)) keyword)
+        (mapcar (lambda (key) (list (caar key) t)) keyword)
         aok? nil key?)
       t)))
 
@@ -57,6 +95,9 @@
     (_ (error 'unrecognized-option :function function :clause clause))))
 
 (defmacro defsignature (name (&rest lambda-list) &body options)
+  "Declare (but do not define) NAME as a function with LAMBDA-LIST. OPTIONS is a list of clauses of one of the following forms:
+- `(:DOCUMENTATION docstring)`: Specifies a default docstring for implementations of NAME, if none is provided by the corresponding DEFIMPL.
+- `(:FTYPE ftype)`: declaims NAME to be of FTYPE. If omitted, a generic FTYPE is derived from LAMBDA-LIST."
   (setf (has-signature-p name) t
         (signature-lambda-list name) lambda-list)
   (when (member '&aux lambda-list)
@@ -83,9 +124,9 @@
 
     (defun augment-keyword (s-keyword i-keyword)
       (append (mapcar (lambda (s-key)
-                        (augment s-key (assoc (caaar s-key) i-keyword :key #'caaar)))
+                        (augment s-key (assoc (caar s-key) i-keyword :key #'car)))
                       s-keyword)
-              (set-difference i-keyword s-keyword :key #'caaar)))
+              (set-difference i-keyword s-keyword :key #'caar)))
 
     (multiple-value-bind (s-required s-optional s-rest s-keyword s-aok? s-aux s-key?)
         (parse-ordinary-lambda-list (signature-lambda-list function))
@@ -98,8 +139,8 @@
         (assert-agreement-on "whether a &rest parameter is taken" (null s-rest) (null i-rest))
         (assert-agreement-on "the amount of required parameters taken" (length s-required) (length i-required))
         (assert-agreement-on "the amount of optional parameters taken" (length s-optional) (length i-optional))
-        (let ((s-keys (mapcar #'caaar s-keyword))
-              (i-keys (mapcar #'caaar i-keyword)))
+        (let ((s-keys (mapcar #'caar s-keyword))
+              (i-keys (mapcar #'caar i-keyword)))
           (assert-agreement-on "whether a common subset of keyword parameters are taken" s-keys i-keys #'subsetp))
 
         (unparse-ordinary-lambda-list
@@ -115,6 +156,7 @@
       (values nil body)))
 
 (defmacro defimpl (name (&rest lambda-list) &body body)
+  "Define an implementation for NAME, which must have had it's signature previously declared by DEFSIGNATURE. LAMBDA-LIST should be congruent to the signature's declared lambda-list; that is, the amount of required and optional parameters accepted should be the same between both; the set of keyword parameters accepted by the implementation should be a superset of the ones declared by the signature; and both should agree on their acceptance of &REST, &KEY and &ALLOW-OTHER-KEYS. NIL defaults for &OPTIONAL and &KEY parameters are replaced by the DEFSIGNATURE's corresponding default, if applicable. If BODY does not contain a docstring, the docstring provided in the :DOCUMENTATION clause of the corresponding DEFSIGNATURE is used."
   (cond ((not (has-signature-p name))
          (warn "Defining an implementation for function ~a without a corresponding sigature." name)
          `(defun ,name ,lambda-list
@@ -123,3 +165,8 @@
              `(defun ,name ,(augment-lambda-list name lambda-list)
                 ,(or docstring (signature-docstring name))
                 ,@body)))))
+
+
+
+#+nil
+(pax:update-asdf-system-readmes @signatures "signatures")
