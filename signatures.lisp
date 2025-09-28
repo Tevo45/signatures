@@ -119,12 +119,13 @@
           (list i-name (or i-optional s-optional) i-provided-p))))
 
     (defun augment-optional (s-optional i-optional)
-      (mapcar #'augment s-optional i-optional))
+      (append (mapcar #'augment s-optional i-optional)
+              (slice i-optional (length s-optional))))
 
     (defun augment-keyword (s-keyword i-keyword)
       (append (mapcar (lambda (s-key)
                         (augment s-key (assoc (caar s-key) i-keyword :key #'car)))
-                      s-keyword)
+                      (intersection s-keyword i-keyword :key #'caar))
               (set-difference i-keyword s-keyword :key #'caar)))
 
     (multiple-value-bind (s-required s-optional s-rest s-keyword s-aok? s-aux s-key?)
@@ -134,10 +135,12 @@
           (parse-ordinary-lambda-list lambda-list)
 
         (assert-agreement-on "whether keyword parameters are taken" (null s-key?) (null i-key?))
-        (assert-agreement-on "whether other keyword arguments are allowed" (null s-aok?) (null i-aok?))
-        (assert-agreement-on "whether a &rest parameter is taken" (null s-rest) (null i-rest))
+        (when s-aok? ; an implementation may allow for keyword parameters other than the signature
+          (assert-agreement-on "whether other keyword arguments are allowed" (null s-aok?) (null i-aok?)))
+        (when s-rest ; an implementation may take more optional parameters than its signature
+          (assert-agreement-on "whether a &rest parameter is taken" (null s-rest) (null i-rest)))
         (assert-agreement-on "the amount of required parameters taken" (length s-required) (length i-required))
-        (assert-agreement-on "the amount of optional parameters taken" (length s-optional) (length i-optional))
+        (assert-agreement-on "the amount of optional parameters taken" (length s-optional) (length i-optional) #'>=)
         (let ((s-keys (mapcar #'caar s-keyword))
               (i-keys (mapcar #'caar i-keyword)))
           (assert-agreement-on "whether a common subset of keyword parameters are taken" s-keys i-keys #'subsetp))
