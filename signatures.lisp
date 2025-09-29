@@ -46,9 +46,14 @@
 
 
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defvar *props* '()))
+
 (defmacro defprop (name)
-  `(defplace ,name (function &optional default)
-     (get function ',name default)))
+  `(progn
+     (pushnew ',name *props*)
+     (defplace ,name (function &optional default)
+       (get function ',name default))))
 
 (defprop has-signature-p)
 (defprop signature-lambda-list)
@@ -102,7 +107,9 @@
   (when (member '&aux lambda-list)
     (warn 'ignored-&aux-in-signature :function name))
   (mapc (partial #'process-option name) options)
-  `(declaim (ftype ,(ensure (signature-ftype name) (derive-ftype lambda-list)) ,name)))
+  `(progn
+     ,@(loop for prop in *props* collect `(setf (,prop ',name) ',(funcall prop name)))
+     (declaim (ftype ,(ensure (signature-ftype name) (derive-ftype lambda-list)) ,name))))
 
 (defun augment-lambda-list (function lambda-list)
   (local
