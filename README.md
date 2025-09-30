@@ -15,7 +15,7 @@
     - _Source control:_ [GIT](https://git.sr.ht/~tevo/signatures)
     - *Depends on:* signatures/signatures
 
-Signatures provides forms for specifying the signature of a Lisp function, it's type, docstring, arguments and default values independently from it's implementation, much like an Ada package specification or a C header file. This is useful for "glue" libraries that provide a single interface to the user, but load different concrete implementations depending on the environment they're built under.
+Signatures provides forms for specifying the signature of a Lisp function, its type, docstring, arguments and default values independently from its implementation, much like an Ada package specification or a C header file. This is useful for "glue" libraries that provide a single interface to the user, but load different concrete implementations depending on the environment they're built under.
 
 ```common-lisp
 (defsignature greet-user (&key (who "world"))
@@ -52,7 +52,7 @@ Signatures provides forms for specifying the signature of a Lisp function, it's 
 
 - [macro] **DEFIMPL** *NAME (&REST LAMBDA-LIST) &BODY BODY*
 
-    Define an implementation for `NAME`, which must have had it's signature previously declared by [`DEFSIGNATURE`][7096]. `LAMBDA-LIST` should be congruent to the signature's declared lambda-list; that is, the amount of required and optional parameters accepted should be the same between both; the set of keyword parameters accepted by the implementation should be a superset of the ones declared by the signature; and both should agree on their acceptance of [`&REST`][4336], [`&KEY`][4336] and [`&ALLOW-OTHER-KEYS`][4336]. `NIL` defaults for [`&OPTIONAL`][4336] and [`&KEY`][4336] parameters are replaced by the `DEFSIGNATURE`'s corresponding default, if applicable. If `BODY` does not contain a docstring, the docstring provided in the `:DOCUMENTATION` clause of the corresponding `DEFSIGNATURE` is used.
+    Define an implementation for `NAME`, which must have had its signature previously declared by [`DEFSIGNATURE`][7096]. `LAMBDA-LIST` should be congruent to the signature's declared lambda-list; that is, the amount of required and optional parameters accepted should be the same between both; the set of keyword parameters accepted by the implementation should be a superset of the ones declared by the signature; and both should agree on their acceptance of [`&REST`][4336], [`&KEY`][4336] and [`&ALLOW-OTHER-KEYS`][4336]. `NIL` defaults for [`&OPTIONAL`][4336] and [`&KEY`][4336] parameters are replaced by the `DEFSIGNATURE`'s corresponding default, if applicable. If `BODY` does not contain a docstring, the docstring provided in the `:DOCUMENTATION` clause of the corresponding `DEFSIGNATURE` is used.
 
   [05c1]: http://www.lispworks.com/documentation/HyperSpec/Body/d_ftype.htm "FTYPE (MGL-PAX:CLHS DECLARATION)"
   [4336]: http://www.lispworks.com/documentation/HyperSpec/Body/03_da.htm '"3.4.1" (MGL-PAX:CLHS MGL-PAX:SECTION)'
